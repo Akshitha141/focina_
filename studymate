@@ -1,0 +1,1103 @@
+import tkinter as tk
+from tkinter import ttk, messagebox, scrolledtext
+import random
+import time
+from datetime import datetime, timedelta
+import threading
+import json
+import os
+import webbrowser  # For opening demo video
+
+class FocusForgeApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("FocusForge - Study & Wellness Companion")
+        self.root.geometry("1200x800")
+        self.root.configure(bg='#2c3e50')
+        
+        # Load user data
+        self.user_data = self.load_user_data()
+        
+        # If user hasn't completed profile, show login screen first
+        if not self.user_data.get('profile_completed', False):
+            self.show_login_screen()
+            return
+        
+        # Continue with normal initialization if profile is completed
+        self.initialize_app()
+        
+    def show_login_screen(self):
+        # Clear any existing widgets
+        for widget in self.root.winfo_children():
+            widget.destroy()
+            
+        # Create login/setup frame
+        login_frame = tk.Frame(self.root, bg='#34495e')
+        login_frame.pack(fill='both', expand=True, padx=50, pady=50)
+        
+        # App title
+        title_label = tk.Label(login_frame, text="FocusForge", font=('Arial', 32, 'bold'), 
+                              bg='#34495e', fg='#1abc9c')
+        title_label.pack(pady=(20, 10))
+        
+        subtitle_label = tk.Label(login_frame, text="Your Personal Study & Wellness Companion", 
+                                 font=('Arial', 16), bg='#34495e', fg='#ecf0f1')
+        subtitle_label.pack(pady=(0, 30))
+        
+        # Demo video link
+        def play_demo():
+            webbrowser.open("https://example.com/focusforge-demo")  # Replace with actual demo URL
+        
+        video_frame = tk.Frame(login_frame, bg='#2c3e50', relief='raised', bd=2)
+        video_frame.pack(pady=20, padx=50, fill='x')
+        
+        tk.Label(video_frame, text="See how FocusForge works:", font=('Arial', 14), 
+                bg='#2c3e50', fg='#ecf0f1').pack(pady=10)
+        
+        tk.Button(video_frame, text="Watch Demo Video", command=play_demo,
+                 bg='#3498db', fg='white', font=('Arial', 12), padx=20, pady=10).pack(pady=10)
+        
+        # Start setup button
+        tk.Button(login_frame, text="Get Started →", command=self.show_profile_setup,
+                 bg='#e74c3c', fg='white', font=('Arial', 14, 'bold'), padx=30, pady=15).pack(pady=30)
+        
+        # Quick info about points system
+        info_frame = tk.Frame(login_frame, bg='#34495e')
+        info_frame.pack(pady=20)
+        
+        tk.Label(info_frame, text="Earn points by:", font=('Arial', 12, 'bold'), 
+                bg='#34495e', fg='#f1c40f').grid(row=0, column=0, sticky='w', pady=5)
+        
+        points_info = [
+            "• Studying with focus - 2 points per minute",
+            "• Completing wellness activities - 5 points each",
+            "• Avoiding distractions - 1 point per distraction avoided",
+            "• Taking fun breaks - 1 point each"
+        ]
+        
+        for i, info in enumerate(points_info, 1):
+            tk.Label(info_frame, text=info, font=('Arial', 11), 
+                    bg='#34495e', fg='#ecf0f1').grid(row=i, column=0, sticky='w', padx=20)
+    
+    def show_profile_setup(self):
+        # Clear login screen
+        for widget in self.root.winfo_children():
+            widget.destroy()
+            
+        # Create profile setup form
+        setup_frame = tk.Frame(self.root, bg='#34495e')
+        setup_frame.pack(fill='both', expand=True, padx=50, pady=30)
+        
+        tk.Label(setup_frame, text="Complete Your Profile", font=('Arial', 24, 'bold'),
+                bg='#34495e', fg='#1abc9c').pack(pady=(0, 20))
+        
+        # Form fields
+        form_frame = tk.Frame(setup_frame, bg='#2c3e50', relief='raised', bd=2, padx=20, pady=20)
+        form_frame.pack(pady=10, fill='both', expand=True)
+        
+        fields = [
+            ("Name:", "name"),
+            ("Age:", "age"),
+            ("Grade/Class:", "grade"),
+            ("School/College:", "school"),
+            ("Interests:", "interests"),
+            ("Study Goals:", "goals"),
+            ("Health Concerns:", "health_concerns")
+        ]
+        
+        self.setup_entries = {}
+        
+        for i, (label, key) in enumerate(fields):
+            frame = tk.Frame(form_frame, bg='#2c3e50')
+            frame.pack(fill='x', pady=8)
+            
+            tk.Label(frame, text=label, width=15, anchor='w', 
+                    font=('Arial', 12), bg='#2c3e50', fg='#ecf0f1').pack(side='left')
+            
+            entry = tk.Entry(frame, font=('Arial', 12), bg='#ecf0f1', fg='#2c3e50')
+            entry.pack(side='left', fill='x', expand=True, padx=10)
+            
+            # Set default value if exists
+            if key in self.user_data:
+                entry.insert(0, self.user_data[key])
+                
+            self.setup_entries[key] = entry
+        
+        # Favorite character selection
+        char_frame = tk.Frame(form_frame, bg='#2c3e50')
+        char_frame.pack(fill='x', pady=8)
+        
+        tk.Label(char_frame, text="Favorite Character:", width=15, anchor='w', 
+                font=('Arial', 12), bg='#2c3e50', fg='#ecf0f1').pack(side='left')
+        
+        characters = ["None", "Superhero", "Fantasy", "Sci-Fi", "Animals", "Anime"]
+        self.char_var = tk.StringVar(value=self.user_data.get('fav_character', 'None'))
+        char_dropdown = ttk.Combobox(char_frame, textvariable=self.char_var, values=characters, state="readonly",
+                                    font=('Arial', 12), background='#ecf0f1')
+        char_dropdown.pack(side='left', padx=10, fill='x', expand=True)
+        
+        # Timetable setup button
+        tk.Button(form_frame, text="Set Up Your Timetable →", command=self.show_timetable_setup,
+                 bg='#3498db', fg='white', font=('Arial', 12), pady=8).pack(pady=20)
+        
+        # Save button
+        tk.Button(setup_frame, text="Save and Continue", command=self.save_profile_setup,
+                 bg='#2ecc71', fg='white', font=('Arial', 14, 'bold'), padx=20, pady=10).pack(pady=10)
+    
+    def show_timetable_setup(self):
+        # Create timetable setup window
+        timetable_window = tk.Toplevel(self.root)
+        timetable_window.title("Set Up Your Weekly Timetable")
+        timetable_window.geometry("900x600")
+        timetable_window.configure(bg='#34495e')
+        
+        tk.Label(timetable_window, text="Weekly Timetable Setup", font=('Arial', 20, 'bold'),
+                bg='#34495e', fg='#1abc9c').pack(pady=20)
+        
+        # Days of the week
+        days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        time_slots = ["8-9", "9-10", "10-11", "11-12", "12-1", "1-2", "2-3", "3-4", "4-5", "5-6"]
+        
+        # Create timetable grid
+        table_frame = tk.Frame(timetable_window, bg='#2c3e50')
+        table_frame.pack(pady=10, padx=20, fill='both', expand=True)
+        
+        # Create header row (time slots)
+        for col, time_slot in enumerate(["Time"] + time_slots):
+            cell = tk.Label(table_frame, text=time_slot, font=('Arial', 10, 'bold'),
+                           bg='#3498db', fg='white', width=12, height=2, relief='raised')
+            cell.grid(row=0, column=col, sticky='nsew', padx=1, pady=1)
+        
+        # Create rows for each day
+        self.timetable_vars = {}
+        for row, day in enumerate(days, 1):
+            # Day label
+            day_label = tk.Label(table_frame, text=day, font=('Arial', 10, 'bold'),
+                                bg='#3498db', fg='white', width=12, height=2, relief='raised')
+            day_label.grid(row=row, column=0, sticky='nsew', padx=1, pady=1)
+            
+            # Subject dropdowns for each time slot
+            for col, time_slot in enumerate(time_slots, 1):
+                subject_var = tk.StringVar(value="Free")
+                dropdown = ttk.Combobox(table_frame, textvariable=subject_var, 
+                                       values=["Free", "Mathematics", "Science", "History", 
+                                              "Literature", "Programming", "Other"], 
+                                       state="readonly", width=10)
+                dropdown.grid(row=row, column=col, sticky='nsew', padx=1, pady=1)
+                
+                # Store reference to variable
+                key = f"{day}_{time_slot}"
+                self.timetable_vars[key] = subject_var
+        
+        # Configure grid weights
+        for i in range(len(time_slots) + 1):
+            table_frame.columnconfigure(i, weight=1)
+        for i in range(len(days) + 1):
+            table_frame.rowconfigure(i, weight=1)
+        
+        # Save button
+        tk.Button(timetable_window, text="Save Timetable", 
+                 command=lambda: self.save_timetable(timetable_window),
+                 bg='#2ecc71', fg='white', font=('Arial', 12), pady=8).pack(pady=20)
+    
+    def save_timetable(self, window):
+        # Save timetable to user data
+        self.user_data['timetable'] = {}
+        
+        days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        time_slots = ["8-9", "9-10", "10-11", "11-12", "12-1", "1-2", "2-3", "3-4", "4-5", "5-6"]
+        
+        for day in days:
+            self.user_data['timetable'][day] = {}
+            for time_slot in time_slots:
+                key = f"{day}_{time_slot}"
+                self.user_data['timetable'][day][time_slot] = self.timetable_vars[key].get()
+        
+        self.save_user_data()
+        messagebox.showinfo("Timetable Saved", "Your timetable has been saved successfully!")
+        window.destroy()
+    
+    def save_profile_setup(self):
+        # Save profile data from setup form
+        for key, entry in self.setup_entries.items():
+            self.user_data[key] = entry.get()
+        
+        self.user_data['fav_character'] = self.char_var.get()
+        self.user_data['profile_completed'] = True
+        
+        self.save_user_data()
+        
+        # Clear setup screen and initialize app
+        for widget in self.root.winfo_children():
+            widget.destroy()
+            
+        self.initialize_app()
+    
+    def initialize_app(self):
+        # Study topics
+        self.topics = ["Mathematics", "Science", "History", "Literature", "Programming"]
+        
+        # Wellness activities
+        self.wellness_activities = [
+            "Deep Breathing Exercise",
+            "5-minute Meditation",
+            "Quick Stretch Routine",
+            "Eye Relaxation",
+            "Posture Check"
+        ]
+        
+        # Create main notebook (tabbed interface)
+        style = ttk.Style()
+        style.theme_create("FocusForge", settings={
+            "TNotebook": {"configure": {"tabmargins": [2, 5, 2, 0], "background": "#34495e"}},
+            "TNotebook.Tab": {
+                "configure": {"padding": [10, 5], "background": "#95a5a6", "foreground": "#2c3e50"},
+                "map": {"background": [("selected", "#1abc9c")], 
+                       "foreground": [("selected", "white")],
+                       "expand": [("selected", [1, 1, 1, 0])]}
+            }
+        })
+        style.theme_use("FocusForge")
+        
+        self.notebook = ttk.Notebook(self.root)
+        self.notebook.pack(fill='both', expand=True, padx=10, pady=10)
+        
+        # Create frames for different sections with vibrant colors
+        self.dashboard_frame = tk.Frame(self.notebook, bg='#2c3e50')
+        self.study_frame = tk.Frame(self.notebook, bg='#2c3e50')
+        self.wellness_frame = tk.Frame(self.notebook, bg='#2c3e50')
+        self.rewards_frame = tk.Frame(self.notebook, bg='#2c3e50')
+        self.profile_frame = tk.Frame(self.notebook, bg='#2c3e50')
+        self.timetable_frame = tk.Frame(self.notebook, bg='#2c3e50')
+        self.ai_tutor_frame = tk.Frame(self.notebook, bg='#2c3e50')
+        
+        # Add frames to notebook
+        self.notebook.add(self.dashboard_frame, text='Dashboard')
+        self.notebook.add(self.study_frame, text='Study')
+        self.notebook.add(self.wellness_frame, text='Wellness')
+        self.notebook.add(self.timetable_frame, text='Timetable')
+        self.notebook.add(self.ai_tutor_frame, text='AI Tutor')
+        self.notebook.add(self.rewards_frame, text='Rewards')
+        self.notebook.add(self.profile_frame, text='Profile')
+        
+        # Initialize all sections
+        self.create_dashboard()
+        self.create_study_section()
+        self.create_wellness_section()
+        self.create_timetable_section()
+        self.create_ai_tutor_section()
+        self.create_rewards_section()
+        self.create_profile_section()
+        
+        # Start distraction monitoring
+        self.monitor_distractions()
+        
+        # Initialize timer variables
+        self.studying = False
+        self.remaining_time = 0
+        
+        # Microphone monitoring simulation
+        self.mic_monitoring = False
+        
+    def load_user_data(self):
+        # Try to load existing user data
+        try:
+            if os.path.exists("user_data.json"):
+                with open("user_data.json", "r") as f:
+                    return json.load(f)
+        except:
+            pass
+        
+        # Return default data if loading fails
+        return {
+            "points": 0,
+            "level": 1,
+            "theme": "default",
+            "study_time": 0,
+            "distractions": 0,
+            "fav_character": "None",
+            "name": "",
+            "age": "",
+            "grade": "",
+            "school": "",
+            "interests": "",
+            "goals": "",
+            "health_concerns": "",
+            "profile_completed": False,
+            "timetable": {}
+        }
+    
+    def save_user_data(self):
+        # Save user data to file
+        with open("user_data.json", "w") as f:
+            json.dump(self.user_data, f)
+    
+    def create_dashboard(self):
+        # Welcome message with vibrant colors
+        welcome_text = f"Welcome back, {self.user_data['name']}!" if self.user_data['name'] else "Welcome to FocusForge!"
+        welcome_label = tk.Label(self.dashboard_frame, text=welcome_text, 
+                                font=('Arial', 24, 'bold'), bg='#2c3e50', fg='#1abc9c')
+        welcome_label.pack(pady=20)
+        
+        # Stats frame with modern design
+        stats_frame = tk.Frame(self.dashboard_frame, bg='#34495e', relief='raised', bd=2)
+        stats_frame.pack(pady=10, padx=20, fill='x')
+        
+        tk.Label(stats_frame, text="Your Focus Stats", font=('Arial', 16, 'bold'), 
+                bg='#34495e', fg='#ecf0f1').pack(pady=10)
+        
+        # Points display
+        points_frame = tk.Frame(stats_frame, bg='#34495e')
+        points_frame.pack(pady=5)
+        tk.Label(points_frame, text="Points:", font=('Arial', 14), bg='#34495e', fg='#ecf0f1').pack(side='left')
+        self.points_label = tk.Label(points_frame, text=str(self.user_data['points']), 
+                                    font=('Arial', 14, 'bold'), bg='#34495e', fg='#e74c3c')
+        self.points_label.pack(side='left', padx=5)
+        
+        # Level display
+        level_frame = tk.Frame(stats_frame, bg='#34495e')
+        level_frame.pack(pady=5)
+        tk.Label(level_frame, text="Level:", font=('Arial', 14), bg='#34495e', fg='#ecf0f1').pack(side='left')
+        self.level_label = tk.Label(level_frame, text=str(self.user_data['level']), 
+                                   font=('Arial', 14, 'bold'), bg='#34495e', fg='#3498db')
+        self.level_label.pack(side='left', padx=5)
+        
+        # Study time display
+        time_frame = tk.Frame(stats_frame, bg='#34495e')
+        time_frame.pack(pady=5)
+        tk.Label(time_frame, text="Study Time Today:", font=('Arial', 14), bg='#34495e', fg='#ecf0f1').pack(side='left')
+        self.time_label = tk.Label(time_frame, text=f"{self.user_data['study_time']} minutes", 
+                                  font=('Arial', 14, 'bold'), bg='#34495e', fg='#2ecc71')
+        self.time_label.pack(side='left', padx=5)
+        
+        # Distractions display
+        dist_frame = tk.Frame(stats_frame, bg='#34495e')
+        dist_frame.pack(pady=5)
+        tk.Label(dist_frame, text="Distractions Avoided:", font=('Arial', 14), bg='#34495e', fg='#ecf0f1').pack(side='left')
+        self.dist_label = tk.Label(dist_frame, text=str(self.user_data['distractions']), 
+                                  font=('Arial', 14, 'bold'), bg='#34495e', fg='#f39c12')
+        self.dist_label.pack(side='left', padx=5)
+        
+        # Quick actions with vibrant buttons
+        action_frame = tk.Frame(self.dashboard_frame, bg='#2c3e50')
+        action_frame.pack(pady=20)
+        
+        tk.Button(action_frame, text="Start Study Session", command=self.start_study_session,
+                 bg='#2ecc71', fg='white', font=('Arial', 12), padx=15, pady=8).grid(row=0, column=0, padx=10)
+        tk.Button(action_frame, text="Take Wellness Break", command=self.take_wellness_break,
+                 bg='#3498db', fg='white', font=('Arial', 12), padx=15, pady=8).grid(row=0, column=1, padx=10)
+        tk.Button(action_frame, text="Check Timetable", command=lambda: self.notebook.select(self.timetable_frame),
+                 bg='#9b59b6', fg='white', font=('Arial', 12), padx=15, pady=8).grid(row=0, column=2, padx=10)
+        tk.Button(action_frame, text="AI Tutor", command=lambda: self.notebook.select(self.ai_tutor_frame),
+                 bg='#e67e22', fg='white', font=('Arial', 12), padx=15, pady=8).grid(row=0, column=3, padx=10)
+        
+        # Today's schedule preview
+        schedule_frame = tk.LabelFrame(self.dashboard_frame, text="Today's Schedule", 
+                                      font=('Arial', 14, 'bold'), bg='#34495e', fg='#ecf0f1')
+        schedule_frame.pack(pady=10, padx=20, fill='x')
+        
+        # Get today's schedule from timetable
+        today = datetime.now().strftime("%A")
+        schedule_text = f"Today is {today}\n\n"
+        
+        if 'timetable' in self.user_data and today in self.user_data['timetable']:
+            for time_slot, subject in self.user_data['timetable'][today].items():
+                if subject != "Free":
+                    schedule_text += f"{time_slot}: {subject}\n"
+        
+        if schedule_text == f"Today is {today}\n\n":
+            schedule_text += "No classes scheduled today! Perfect time for self-study."
+        
+        schedule_label = tk.Label(schedule_frame, text=schedule_text, font=('Arial', 12), 
+                                 bg='#34495e', fg='#ecf0f1', justify='left')
+        schedule_label.pack(pady=10, padx=10)
+        
+        # Microphone monitoring toggle
+        mic_frame = tk.Frame(self.dashboard_frame, bg='#2c3e50')
+        mic_frame.pack(pady=10)
+        
+        self.mic_var = tk.BooleanVar(value=False)
+        mic_check = tk.Checkbutton(mic_frame, text="Enable Microphone Monitoring", variable=self.mic_var,
+                                  command=self.toggle_mic_monitoring, font=('Arial', 11), 
+                                  bg='#2c3e50', fg='#ecf0f1', selectcolor='#34495e')
+        mic_check.pack()
+        tk.Label(mic_frame, text="(Simulated in this demo)", font=('Arial', 9), bg='#2c3e50', fg='#bdc3c7').pack()
+    
+    def create_study_section(self):
+        # Study topic selection
+        topic_frame = tk.LabelFrame(self.study_frame, text="Select Study Topic", 
+                                   font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        topic_frame.pack(pady=10, padx=20, fill='x')
+        
+        self.topic_var = tk.StringVar(value=self.topics[0])
+        topic_dropdown = ttk.Combobox(topic_frame, textvariable=self.topic_var, values=self.topics, state="readonly",
+                                     font=('Arial', 12))
+        topic_dropdown.pack(pady=10, padx=10)
+        
+        # Grade/class selection
+        grade_frame = tk.Frame(topic_frame, bg='#34495e')
+        grade_frame.pack(pady=5)
+        
+        tk.Label(grade_frame, text="Grade/Class:", font=('Arial', 12), bg='#34495e', fg='#ecf0f1').pack(side='left')
+        
+        grades = ["Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", 
+                 "Class 8", "Class 9", "Class 10", "Class 11", "Class 12", "College"]
+        self.grade_var = tk.StringVar(value=self.user_data.get('grade', 'Class 10'))
+        grade_dropdown = ttk.Combobox(grade_frame, textvariable=self.grade_var, values=grades, state="readonly",
+                                     font=('Arial', 12), width=12)
+        grade_dropdown.pack(side='left', padx=10)
+        
+        # Timer section
+        timer_frame = tk.LabelFrame(self.study_frame, text="Study Timer", 
+                                   font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        timer_frame.pack(pady=10, padx=20, fill='x')
+        
+        tk.Label(timer_frame, text="Set timer (minutes):", font=('Arial', 14), bg='#34495e', fg='#ecf0f1').pack(pady=5)
+        
+        self.time_var = tk.IntVar(value=25)
+        time_spinbox = tk.Spinbox(timer_frame, from_=5, to=120, textvariable=self.time_var, 
+                                 width=10, font=('Arial', 14), bg='#ecf0f1', fg='#2c3e50')
+        time_spinbox.pack(pady=5)
+        
+        self.timer_label = tk.Label(timer_frame, text="25:00", font=('Arial', 28, 'bold'), 
+                                   bg='#34495e', fg='#f1c40f')
+        self.timer_label.pack(pady=10)
+        
+        button_frame = tk.Frame(timer_frame, bg='#34495e')
+        button_frame.pack(pady=10)
+        
+        self.start_button = tk.Button(button_frame, text="Start", command=self.start_timer,
+                                     bg='#2ecc71', fg='white', font=('Arial', 12), padx=15, pady=5)
+        self.start_button.pack(side='left', padx=5)
+        
+        self.pause_button = tk.Button(button_frame, text="Pause", command=self.pause_timer, state='disabled',
+                                     bg='#f39c12', fg='white', font=('Arial', 12), padx=15, pady=5)
+        self.pause_button.pack(side='left', padx=5)
+        
+        self.stop_button = tk.Button(button_frame, text="Stop", command=self.stop_timer, state='disabled',
+                                    bg='#e74c3c', fg='white', font=('Arial', 12), padx=15, pady=5)
+        self.stop_button.pack(side='left', padx=5)
+        
+        # Study resources
+        resources_frame = tk.LabelFrame(self.study_frame, text="Study Resources", 
+                                       font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        resources_frame.pack(pady=10, padx=20, fill='both', expand=True)
+        
+        resources = [
+            "AI-Generated Quiz", 
+            "Interactive Flashcards", 
+            "Practice Test", 
+            "Study Notes",
+            "AI Chat Assistant"
+        ]
+        
+        for resource in resources:
+            tk.Button(resources_frame, text=resource, command=lambda r=resource: self.open_resource(r),
+                     bg='#9b59b6', fg='white', font=('Arial', 12), pady=8).pack(pady=5, padx=20, fill='x')
+    
+    def create_wellness_section(self):
+        # Wellness activities
+        activity_frame = tk.LabelFrame(self.wellness_frame, text="Wellness Activities", 
+                                      font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        activity_frame.pack(pady=10, padx=20, fill='x')
+        
+        self.activity_var = tk.StringVar(value=self.wellness_activities[0])
+        activity_dropdown = ttk.Combobox(activity_frame, textvariable=self.activity_var, 
+                                        values=self.wellness_activities, state="readonly",
+                                        font=('Arial', 12))
+        activity_dropdown.pack(pady=10, padx=10)
+        
+        tk.Button(activity_frame, text="Start Activity", command=self.start_wellness_activity,
+                 bg='#3498db', fg='white', font=('Arial', 12), padx=15, pady=8).pack(pady=10)
+        
+        # Memes and brain teasers
+        meme_frame = tk.LabelFrame(self.wellness_frame, text="Fun Break", 
+                                  font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        meme_frame.pack(pady=10, padx=20, fill='both', expand=True)
+        
+        self.meme_label = tk.Label(meme_frame, text="Click for a fun break!", 
+                                  font=('Arial', 14), bg='#34495e', fg='#ecf0f1', wraplength=500)
+        self.meme_label.pack(pady=20)
+        
+        tk.Button(meme_frame, text="Show Me Something Fun!", command=self.show_fun_content,
+                 bg='#e74c3c', fg='white', font=('Arial', 12), padx=15, pady=8).pack(pady=10)
+        
+        # Breathing exercise
+        breath_frame = tk.LabelFrame(self.wellness_frame, text="Breathing Exercise", 
+                                    font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        breath_frame.pack(pady=10, padx=20, fill='x')
+        
+        self.breath_label = tk.Label(breath_frame, text="Breathe in...", 
+                                    font=('Arial', 18), bg='#34495e', fg='#1abc9c')
+        self.breath_label.pack(pady=10)
+        
+        tk.Button(breath_frame, text="Start Breathing Exercise", command=self.start_breathing_exercise,
+                 bg='#2ecc71', fg='white', font=('Arial', 12), padx=15, pady=8).pack(pady=10)
+        
+        # Voice-based wellness check
+        voice_frame = tk.LabelFrame(self.wellness_frame, text="Voice Wellness Check", 
+                                   font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        voice_frame.pack(pady=10, padx=20, fill='x')
+        
+        tk.Button(voice_frame, text="Start Voice Check", command=self.start_voice_check,
+                 bg='#9b59b6', fg='white', font=('Arial', 12), padx=15, pady=8).pack(pady=10)
+        
+        self.voice_status = tk.Label(voice_frame, text="Microphone: Not Active", 
+                                    font=('Arial', 12), bg='#34495e', fg='#bdc3c7')
+        self.voice_status.pack(pady=5)
+    
+    def create_timetable_section(self):
+        # Timetable display
+        timetable_frame = tk.LabelFrame(self.timetable_frame, text="Your Weekly Timetable", 
+                                       font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        timetable_frame.pack(pady=10, padx=20, fill='both', expand=True)
+        
+        # Days of the week
+        days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        time_slots = ["8-9", "9-10", "10-11", "11-12", "12-1", "1-2", "2-3", "3-4", "4-5", "5-6"]
+        
+        # Create timetable grid
+        table_frame = tk.Frame(timetable_frame, bg='#2c3e50')
+        table_frame.pack(pady=10, padx=10, fill='both', expand=True)
+        
+        # Create header row (time slots)
+        for col, time_slot in enumerate(["Time"] + time_slots):
+            cell = tk.Label(table_frame, text=time_slot, font=('Arial', 10, 'bold'),
+                           bg='#3498db', fg='white', width=12, height=2, relief='raised')
+            cell.grid(row=0, column=col, sticky='nsew', padx=1, pady=1)
+        
+        # Create rows for each day
+        for row, day in enumerate(days, 1):
+            # Day label
+            day_label = tk.Label(table_frame, text=day, font=('Arial', 10, 'bold'),
+                                bg='#3498db', fg='white', width=12, height=2, relief='raised')
+            day_label.grid(row=row, column=0, sticky='nsew', padx=1, pady=1)
+            
+            # Subject cells for each time slot
+            for col, time_slot in enumerate(time_slots, 1):
+                subject = self.user_data.get('timetable', {}).get(day, {}).get(time_slot, "Free")
+                
+                # Choose color based on subject
+                if subject == "Free":
+                    bg_color = "#ecf0f1"
+                    fg_color = "#7f8c8d"
+                else:
+                    bg_color = "#2ecc71"
+                    fg_color = "white"
+                
+                cell = tk.Label(table_frame, text=subject, font=('Arial', 10),
+                               bg=bg_color, fg=fg_color, width=12, height=2, relief='raised')
+                cell.grid(row=row, column=col, sticky='nsew', padx=1, pady=1)
+        
+        # Configure grid weights
+        for i in range(len(time_slots) + 1):
+            table_frame.columnconfigure(i, weight=1)
+        for i in range(len(days) + 1):
+            table_frame.rowconfigure(i, weight=1)
+        
+        # Edit timetable button
+        tk.Button(timetable_frame, text="Edit Timetable", command=self.show_timetable_setup,
+                 bg='#e67e22', fg='white', font=('Arial', 12), padx=15, pady=8).pack(pady=10)
+    
+    def create_ai_tutor_section(self):
+        # AI Tutor section
+        tutor_frame = tk.LabelFrame(self.ai_tutor_frame, text="AI Study Assistant", 
+                                   font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        tutor_frame.pack(pady=10, padx=20, fill='both', expand=True)
+        
+        # Topic selection
+        topic_frame = tk.Frame(tutor_frame, bg='#34495e')
+        topic_frame.pack(pady=10, fill='x')
+        
+        tk.Label(topic_frame, text="Select Subject:", font=('Arial', 12), 
+                bg='#34495e', fg='#ecf0f1').pack(side='left')
+        
+        self.ai_topic_var = tk.StringVar(value=self.topics[0])
+        topic_dropdown = ttk.Combobox(topic_frame, textvariable=self.ai_topic_var, 
+                                     values=self.topics, state="readonly",
+                                     font=('Arial', 12))
+        topic_dropdown.pack(side='left', padx=10)
+        
+        # Grade selection
+        tk.Label(topic_frame, text="Grade:", font=('Arial', 12), 
+                bg='#34495e', fg='#ecf0f1').pack(side='left', padx=(20, 0))
+        
+        grades = ["Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", 
+                 "Class 8", "Class 9", "Class 10", "Class 11", "Class 12", "College"]
+        self.ai_grade_var = tk.StringVar(value=self.user_data.get('grade', 'Class 10'))
+        grade_dropdown = ttk.Combobox(topic_frame, textvariable=self.ai_grade_var, values=grades, state="readonly",
+                                     font=('Arial', 12), width=12)
+        grade_dropdown.pack(side='left', padx=10)
+        
+        # Chat area
+        chat_frame = tk.Frame(tutor_frame, bg='#2c3e50')
+        chat_frame.pack(pady=10, padx=10, fill='both', expand=True)
+        
+        self.chat_log = scrolledtext.ScrolledText(chat_frame, height=20, width=60, 
+                                                font=('Arial', 11), bg='#ecf0f1', fg='#2c3e50')
+        self.chat_log.pack(fill='both', expand=True, pady=5)
+        self.chat_log.insert(tk.END, "AI Tutor: Hello! I'm here to help with your studies. What would you like to know?\n\n")
+        self.chat_log.config(state='disabled')
+        
+        # Input area
+        input_frame = tk.Frame(chat_frame, bg='#2c3e50')
+        input_frame.pack(fill='x', pady=5)
+        
+        self.user_input = tk.Entry(input_frame, font=('Arial', 12), bg='#ecf0f1', fg='#2c3e50')
+        self.user_input.pack(side='left', fill='x', expand=True, padx=5)
+        self.user_input.bind('<Return>', lambda event: self.send_ai_message())
+        
+        send_btn = tk.Button(input_frame, text="Send", command=self.send_ai_message,
+                            bg='#2ecc71', fg='white', font=('Arial', 12))
+        send_btn.pack(side='right', padx=5)
+        
+        # Quick question buttons
+        quick_questions = [
+            "Explain this topic",
+            "Give me a practice problem",
+            "Create a study plan",
+            "Help me with homework"
+        ]
+        
+        quick_frame = tk.Frame(tutor_frame, bg='#34495e')
+        quick_frame.pack(pady=10, fill='x')
+        
+        for i, question in enumerate(quick_questions):
+            btn = tk.Button(quick_frame, text=question, 
+                           command=lambda q=question: self.ask_quick_question(q),
+                           bg='#9b59b6', fg='white', font=('Arial', 10))
+            btn.grid(row=0, column=i, padx=5, sticky='ew')
+            quick_frame.columnconfigure(i, weight=1)
+    
+    def create_rewards_section(self):
+        # Rewards display
+        rewards_frame = tk.LabelFrame(self.rewards_frame, text="Your Rewards", 
+                                     font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        rewards_frame.pack(pady=10, padx=20, fill='both', expand=True)
+        
+        self.rewards_text = scrolledtext.ScrolledText(rewards_frame, height=15, width=60, 
+                                                     font=('Arial', 12), bg='#ecf0f1', fg='#2c3e50')
+        self.rewards_text.pack(pady=10, padx=10, fill='both', expand=True)
+        self.update_rewards_text()
+        
+        # Theme selection
+        theme_frame = tk.LabelFrame(self.rewards_frame, text="Unlock Themes", 
+                                   font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        theme_frame.pack(pady=10, padx=20, fill='x')
+        
+        themes = [
+            ("Space Explorer", 100, "#2c3e50", "#3498db"),
+            ("Deep Ocean", 200, "#34495e", "#1abc9c"),
+            ("Forest Adventure", 300, "#2c3e50", "#2ecc71"),
+            ("Sunset Glow", 400, "#2c3e50", "#e74c3c"),
+            ("Galaxy Quest", 500, "#2c3e50", "#9b59b6")
+        ]
+        
+        for theme, points, bg_color, fg_color in themes:
+            btn = tk.Button(theme_frame, text=f"{theme} ({points} points)", 
+                           command=lambda t=theme, p=points: self.unlock_theme(t, p),
+                           bg=bg_color, fg=fg_color, font=('Arial', 12), pady=5)
+            btn.pack(pady=5, padx=20, fill='x')
+    
+    def create_profile_section(self):
+        # User profile
+        profile_frame = tk.LabelFrame(self.profile_frame, text="Your Profile", 
+                                     font=('Arial', 16, 'bold'), bg='#34495e', fg='#ecf0f1')
+        profile_frame.pack(pady=10, padx=20, fill='both', expand=True)
+        
+        # Form fields
+        fields = [
+            ("Name:", "name"),
+            ("Age:", "age"),
+            ("Grade/Class:", "grade"),
+            ("School/College:", "school"),
+            ("Interests:", "interests"),
+            ("Study Goals:", "goals"),
+            ("Health Concerns:", "health_concerns")
+        ]
+        
+        self.entries = {}
+        for i, (field, key) in enumerate(fields):
+            frame = tk.Frame(profile_frame, bg='#34495e')
+            frame.pack(pady=8, padx=10, fill='x')
+            
+            tk.Label(frame, text=field, width=15, anchor='w', 
+                    font=('Arial', 12), bg='#34495e', fg='#ecf0f1').pack(side='left')
+            
+            entry = tk.Entry(frame, font=('Arial', 12), bg='#ecf0f1', fg='#2c3e50')
+            entry.insert(0, self.user_data.get(key, ''))
+            entry.pack(side='left', fill='x', expand=True, padx=5)
+            self.entries[key] = entry
+        
+        # Favorite character selection
+        char_frame = tk.Frame(profile_frame, bg='#34495e')
+        char_frame.pack(pady=8, padx=10, fill='x')
+        
+        tk.Label(char_frame, text="Favorite Character:", width=15, anchor='w', 
+                font=('Arial', 12), bg='#34495e', fg='#ecf0f1').pack(side='left')
+        
+        characters = ["None", "Superhero", "Fantasy", "Sci-Fi", "Animals", "Anime"]
+        self.char_var = tk.StringVar(value=self.user_data.get('fav_character', 'None'))
+        char_dropdown = ttk.Combobox(char_frame, textvariable=self.char_var, values=characters, state="readonly",
+                                    font=('Arial', 12), background='#ecf0f1')
+        char_dropdown.pack(side='left', padx=5, fill='x', expand=True)
+        
+        # Save button
+        tk.Button(profile_frame, text="Save Profile", command=self.save_profile,
+                 bg='#2ecc71', fg='white', font=('Arial', 14), padx=20, pady=10).pack(pady=20)
+    
+    def send_ai_message(self):
+        message = self.user_input.get()
+        if message:
+            self.chat_log.config(state='normal')
+            self.chat_log.insert(tk.END, f"You: {message}\n")
+            self.user_input.delete(0, tk.END)
+            
+            # Simulate AI response based on topic and grade
+            topic = self.ai_topic_var.get()
+            grade = self.ai_grade_var.get()
+            
+            responses = {
+                "Mathematics": [
+                    f"Great question about {topic} for {grade}! Let me explain this concept...",
+                    f"In {grade} {topic}, we typically approach this problem by...",
+                    f"Here's a step-by-step explanation of this {topic} concept for {grade} level...",
+                    f"Let me create a practice problem for {grade} {topic} to help you understand better..."
+                ],
+                "Science": [
+                    f"Fascinating question about {topic} for {grade}! Here's what you need to know...",
+                    f"In {grade} {topic}, we study this phenomenon by...",
+                    f"Let me break down this {topic} concept for {grade} level...",
+                    f"Here's a simple experiment you can try to understand {topic} better..."
+                ],
+                "History": [
+                    f"Interesting historical question about {topic} for {grade}! Let me provide some context...",
+                    f"In {grade} {topic}, we examine this period through...",
+                    f"Here's a timeline of events for this {topic} concept relevant to {grade}...",
+                    f"Let me explain the significance of this historical event for {grade} level..."
+                ],
+                "Literature": [
+                    f"Great literary question about {topic} for {grade}! Let me analyze this...",
+                    f"In {grade} {topic}, we typically interpret this text by...",
+                    f"Here's a breakdown of the themes in this {topic} work for {grade} level...",
+                    f"Let me explain the historical context of this {topic} literature for {grade}..."
+                ],
+                "Programming": [
+                    f"Excellent coding question about {topic} for {grade}! Let me explain...",
+                    f"In {grade} {topic}, we approach this programming concept by...",
+                    f"Here's a code example for this {topic} concept appropriate for {grade} level...",
+                    f"Let me break down this algorithm step by step for {grade} {topic}..."
+                ]
+            }
+            
+            response = random.choice(responses.get(topic, ["I'd be happy to help with that!"]))
+            self.chat_log.insert(tk.END, f"AI Tutor: {response}\n\n")
+            self.chat_log.see(tk.END)
+            self.chat_log.config(state='disabled')
+    
+    def ask_quick_question(self, question_type):
+        topic = self.ai_topic_var.get()
+        grade = self.ai_grade_var.get()
+        
+        self.chat_log.config(state='normal')
+        
+        if question_type == "Explain this topic":
+            self.chat_log.insert(tk.END, f"You: Can you explain {topic} for {grade}?\n")
+            self.chat_log.insert(tk.END, f"AI Tutor: Certainly! Here's an overview of {topic} for {grade} level...\n\n")
+        elif question_type == "Give me a practice problem":
+            self.chat_log.insert(tk.END, f"You: Can you give me a {topic} practice problem for {grade}?\n")
+            self.chat_log.insert(tk.END, f"AI Tutor: Sure! Here's a {grade}-level {topic} problem to try...\n\n")
+        elif question_type == "Create a study plan":
+            self.chat_log.insert(tk.END, f"You: Can you create a {topic} study plan for {grade}?\n")
+            self.chat_log.insert(tk.END, f"AI Tutor: Absolutely! Here's a customized {topic} study plan for {grade}...\n\n")
+        elif question_type == "Help me with homework":
+            self.chat_log.insert(tk.END, f"You: I need help with my {topic} homework for {grade}\n")
+            self.chat_log.insert(tk.END, f"AI Tutor: I'd be happy to help with your {grade} {topic} homework. What specific problem are you working on?\n\n")
+        
+        self.chat_log.see(tk.END)
+        self.chat_log.config(state='disabled')
+    
+    def toggle_mic_monitoring(self):
+        self.mic_monitoring = self.mic_var.get()
+        if self.mic_monitoring:
+            messagebox.showinfo("Microphone Monitoring", 
+                               "Microphone monitoring enabled. The app will alert you if background noise is detected during study sessions.")
+        else:
+            messagebox.showinfo("Microphone Monitoring", 
+                               "Microphone monitoring disabled.")
+    
+    def monitor_distractions(self):
+        # This would be more sophisticated in a real app
+        # For this demo, we'll simulate distraction monitoring
+        def check_distractions():
+            while True:
+                time.sleep(30)  # Check every 30 seconds
+                if self.studying:
+                    # Simulate detecting a distraction
+                    if random.random() < 0.3:  # 30% chance of distraction
+                        self.user_data['distractions'] += 1
+                        self.root.after(0, self.show_distraction_alert)
+                        
+                    # Simulate microphone-based distraction detection
+                    if self.mic_monitoring and random.random() < 0.2:
+                        self.root.after(0, self.show_mic_distraction_alert)
+        
+        thread = threading.Thread(target=check_distractions, daemon=True)
+        thread.start()
+    
+    def show_distraction_alert(self):
+        messagebox.showwarning("Stay Focused!", 
+                              "We noticed you might be getting distracted. Please return to your studies to earn points!")
+        self.dist_label.config(text=str(self.user_data['distractions']))
+    
+    def show_mic_distraction_alert(self):
+        messagebox.showwarning("Background Noise Detected", 
+                              "We detected background noise. Are you getting distracted? Focus on your studies to earn more points!")
+        self.dist_label.config(text=str(self.user_data['distractions']))
+    
+    def start_study_session(self):
+        self.notebook.select(self.study_frame)
+        messagebox.showinfo("Study Session", "Let's begin a productive study session!")
+    
+    def take_wellness_break(self):
+        self.notebook.select(self.wellness_frame)
+        messagebox.showinfo("Wellness Break", "Time to take a break and focus on your wellness!")
+    
+    def start_timer(self):
+        self.studying = True
+        self.start_button.config(state='disabled')
+        self.pause_button.config(state='normal')
+        self.stop_button.config(state='normal')
+        
+        self.remaining_time = self.time_var.get() * 60
+        self.update_timer()
+    
+    def pause_timer(self):
+        self.studying = False
+        self.start_button.config(state='normal')
+        self.pause_button.config(state='disabled')
+    
+    def stop_timer(self):
+        self.studying = False
+        self.start_button.config(state='normal')
+        self.pause_button.config(state='disabled')
+        self.stop_button.config(state='disabled')
+        self.timer_label.config(text="25:00")
+        
+        # Award points for completed study time
+        completed_time = self.time_var.get() - (self.remaining_time // 60)
+        if completed_time > 5:  # At least 5 minutes of study
+            points_earned = completed_time * 2
+            self.user_data['points'] += points_earned
+            self.user_data['study_time'] += completed_time
+            self.update_points()
+            messagebox.showinfo("Session Complete", 
+                               f"Great job! You earned {points_earned} points for studying {completed_time} minutes.")
+    
+    def update_timer(self):
+        if self.studying and self.remaining_time > 0:
+            minutes = self.remaining_time // 60
+            seconds = self.remaining_time % 60
+            self.timer_label.config(text=f"{minutes:02d}:{seconds:02d}")
+            self.remaining_time -= 1
+            self.root.after(1000, self.update_timer)
+        elif self.remaining_time <= 0:
+            self.stop_timer()
+            messagebox.showinfo("Time's Up!", "Your study session has ended. Great job staying focused!")
+    
+    def open_resource(self, resource):
+        if resource == "AI Chat Assistant":
+            self.notebook.select(self.ai_tutor_frame)
+        elif resource == "AI-Generated Quiz":
+            self.generate_quiz()
+        else:
+            messagebox.showinfo("Study Resource", f"Opening {resource} for {self.topic_var.get()}")
+    
+    def generate_quiz(self):
+        topic = self.topic_var.get()
+        grade = self.grade_var.get()
+        
+        quiz_window = tk.Toplevel(self.root)
+        quiz_window.title(f"{topic} Quiz for {grade}")
+        quiz_window.geometry("600x500")
+        quiz_window.configure(bg='#34495e')
+        
+        tk.Label(quiz_window, text=f"{topic} Quiz for {grade}", 
+                font=('Arial', 18, 'bold'), bg='#34495e', fg='#1abc9c').pack(pady=20)
+        
+        # Simulate quiz questions based on topic and grade
+        questions = {
+            "Mathematics": [
+                ("What is 15 × 7?", ["95", "105", "115", "125"], "105"),
+                ("Solve for x: 2x + 5 = 17", ["6", "7", "8", "9"], "6"),
+                ("What is the value of π rounded to two decimal places?", ["3.14", "3.16", "3.18", "3.12"], "3.14")
+            ],
+            "Science": [
+                ("Which planet is known as the Red Planet?", ["Venus", "Mars", "Jupiter", "Saturn"], "Mars"),
+                ("What is the chemical symbol for gold?", ["Go", "Gd", "Au", "Ag"], "Au"),
+                ("What is the largest organ in the human body?", ["Liver", "Heart", "Skin", "Brain"], "Skin")
+            ],
+            "History": [
+                ("In which year did World War II end?", ["1945", "1918", "1939", "1941"], "1945"),
+                ("Who was the first President of the United States?", ["Thomas Jefferson", "John Adams", "George Washington", "Abraham Lincoln"], "George Washington"),
+                ("The ancient civilization of Mesopotamia was located in which modern-day country?", ["Egypt", "Greece", "Iraq", "India"], "Iraq")
+            ],
+            "Literature": [
+                ("Who wrote 'Romeo and Juliet'?", ["Charles Dickens", "William Shakespeare", "Jane Austen", "Mark Twain"], "William Shakespeare"),
+                ("In which novel would you find the character Holden Caulfield?", ["The Great Gatsby", "To Kill a Mockingbird", "The Catcher in the Rye", "1984"], "The Catcher in the Rye"),
+                ("What is the name of the wizard in The Hobbit?", ["Gandalf", "Dumbledore", "Merlin", "Saruman"], "Gandalf")
+            ],
+            "Programming": [
+                ("What does HTML stand for?", ["Hyper Text Markup Language", "High Tech Modern Language", "Hyper Transfer Markup Language", "Home Tool Markup Language"], "Hyper Text Markup Language"),
+                ("Which symbol is used for comments in Python?", ["//", "/* */", "#", "--"], "#"),
+                ("What is the output of 'print(2 ** 3)' in Python?", ["6", "8", "9", "23"], "8")
+            ]
+        }
+        
+        # Adjust questions based on grade level
+        if "Class 1" in grade or "Class 2" in grade or "Class 3" in grade:
+            questions["Mathematics"] = [
+                ("What is 5 + 7?", ["11", "12", "13", "14"], "12"),
+                ("How many sides does a triangle have?", ["3", "4", "5", "6"], "3"),
+                ("What is 10 - 4?", ["4", "5", "6", "7"], "6")
+            ]
+        
+        quiz_frame = tk.Frame(quiz_window, bg='#34495e')
+        quiz_frame.pack(pady=10, padx=20, fill='both', expand=True)
+        
+        self.quiz_vars = []
+        self.correct_answers = []
+        
+        for i, (question, options, answer) in enumerate(questions.get(topic, [])):
+            q_frame = tk.LabelFrame(quiz_frame, text=f"Question {i+1}", font=('Arial', 12, 'bold'),
+                                   bg='#2c3e50', fg='#ecf0f1')
+            q_frame.pack(pady=10, fill='x')
+            
+            tk.Label(q_frame, text=question, font=('Arial', 12), 
+                    bg='#2c3e50', fg='#ecf0f1', wraplength=500).pack(pady=5, anchor='w')
+            
+            var = tk.StringVar(value="")
+            for option in options:
+                tk.Radiobutton(q_frame, text=option, variable=var, value=option,
+                              bg='#2c3e50', fg='#ecf0f1', selectcolor='#34495e', 
+                              font=('Arial', 11)).pack(anchor='w', padx=20)
+            
+            self.quiz_vars.append(var)
+            self.correct_answers.append(answer)
+        
+        tk.Button(quiz_window, text="Submit Quiz", command=self.check_quiz,
+                 bg='#2ecc71', fg='white', font=('Arial', 14), padx=20, pady=10).pack(pady=20)
+    
+    def check_quiz(self):
+        score = 0
+        total = len(self.quiz_vars)
+        
+        for i, (var, correct) in enumerate(zip(self.quiz_vars, self.correct_answers)):
+            if var.get() == correct:
+                score += 1
+        
+        # Award points based on quiz performance
+        points_earned = max(1, int(score / total * 20))
+        self.user_data['points'] += points_earned
+        self.update_points()
+        
+        messagebox.showinfo("Quiz Results", 
+                           f"You scored {score}/{total}!\nYou earned {points_earned} points.")
+    
+    def start_wellness_activity(self):
+        activity = self.activity_var.get()
+        messagebox.showinfo("Wellness Activity", f"Starting {activity}. Follow the instructions carefully.")
+        
+        # Award points for wellness activities
+        self.user_data['points'] += 5
+        self.update_points()
+    
+    def show_fun_content(self):
+        fun_content = [
+            "Why did the scarecrow win an award? He was outstanding in his field!",
+            "What do you call a fake noodle? An impasta!",
+            "I would tell you a chemistry joke but I know I wouldn't get a reaction.",
+            "What has ears but cannot hear? A cornfield!",
+            "I used to hate facial hair, but then it grew on me.",
+            "Brain Teaser: I speak without a mouth and hear without ears. What am I? (An echo)",
+            "Did you know? Taking short breaks during study actually improves retention!",
+            "Fun Fact: The shortest war in history was between Britain and Zanzibar in 1896. Zanzibar surrendered after 38 minutes."
+        ]
+        self.meme_label.config(text=random.choice(fun_content))
+        
+        # Award points for taking breaks
+        self.user_data['points'] += 1
+        self.update_points()
+    
+    def start_breathing_exercise(self):
+        messagebox.showinfo("Breathing Exercise", "Starting guided breathing exercise. Breathe in for 4 seconds, hold for 7, exhale for 8.")
+        
+        # Award points for wellness activities
+        self.user_data['points'] += 3
+        self.update_points()
+    
+    def start_voice_check(self):
+        messagebox.showinfo("Voice Wellness Check", 
+                           "In a full implementation, this would use your microphone to analyze voice stress levels. For now, we'll simulate the results.")
+        
+        # Simulate voice analysis
+        results = [
+            "Your voice shows signs of fatigue. Consider taking a short break.",
+            "Your voice patterns indicate good focus. Keep it up!",
+            "We detected some stress in your voice. Try a breathing exercise.",
+            "Your voice sounds energetic and focused. Great job!"
+        ]
+        
+        result = random.choice(results)
+        self.voice_status.config(text=f"Result: {result}", fg='#1abc9c')
+        
+        # Award points for wellness check
+        self.user_data['points'] += 2
+        self.update_points()
+    
+    def update_points(self):
+        self.points_label.config(text=str(self.user_data['points']))
+        self.time_label.config(text=f"{self.user_data['study_time']} minutes")
+        
+        # Check for level up
+        if self.user_data['points'] >= self.user_data['level'] * 100:
+            self.user_data['level'] += 1
+            self.level_label.config(text=str(self.user_data['level']))
+            messagebox.showinfo("Level Up!", f"Congratulations! You've reached level {self.user_data['level']}!")
+        
+        self.update_rewards_text()
+        self.save_user_data()
+    
+    def update_rewards_text(self):
+        self.rewards_text.delete(1.0, tk.END)
+        self.rewards_text.insert(tk.END, f"Total Points: {self.user_data['points']}\n")
+        self.rewards_text.insert(tk.END, f"Current Level: {self.user_data['level']}\n\n")
+        self.rewards_text.insert(tk.END, "Available Rewards:\n")
+        self.rewards_text.insert(tk.END, "- Custom theme (100 points)\n")
+        self.rewards_text.insert(tk.END, "- Advanced study analytics (200 points)\n")
+        self.rewards_text.insert(tk.END, "- Personalized AI tutor (300 points)\n")
+        self.rewards_text.insert(tk.END, "- Friend study session (500 points)\n\n")
+        self.rewards_text.insert(tk.END, "Earn more points by studying and completing wellness activities!")
+    
+    def unlock_theme(self, theme, points_needed):
+        if self.user_data['points'] >= points_needed:
+            self.user_data['points'] -= points_needed
+            self.update_points()
+            messagebox.showinfo("Theme Unlocked", f"You've unlocked the {theme} theme!")
+        else:
+            messagebox.showwarning("Not Enough Points", 
+                                  f"You need {points_needed} points to unlock this theme. Keep studying!")
+    
+    def save_profile(self):
+        for key, entry in self.entries.items():
+            self.user_data[key] = entry.get()
+        
+        self.user_data['fav_character'] = self.char_var.get()
+        
+        self.save_user_data()
+        messagebox.showinfo("Profile Saved", "Your profile information has been saved successfully!")
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = FocusForgeApp(root)
+    root.mainloop()
